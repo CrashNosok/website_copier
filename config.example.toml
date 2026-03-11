@@ -7,6 +7,7 @@ max_depth = 3
 
 same_domain_only = true
 proxy = ""          # "http://login:password@ip:port"
+use_playwright = false  # true — use headless Chromium (needed for JS/SPA sites)
 
 [cookies]
 # session_id = "abc123"

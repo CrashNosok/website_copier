@@ -25,6 +25,7 @@ class Config:
     same_domain_only: bool = True
     proxy: str | None = None  # "http://login:password@ip:port"
     cookies: dict[str, str] = field(default_factory=dict)
+    use_playwright: bool = False  # Use headless Chromium for JS-rendered sites
 
 
 @beartype
@@ -49,6 +50,8 @@ def load_config(path: Path) -> Config:
         pages_path = Path(str(data["pages_file"]))
         with open(pages_path) as pf:
             config.pages = json.load(pf)
+    if "use_playwright" in data:
+        config.use_playwright = bool(data["use_playwright"])
 
     return config
 
@@ -71,6 +74,8 @@ def config_from_args(args: argparse.Namespace) -> Config:
     if getattr(args, "pages", None):
         with open(args.pages) as f:
             config.pages = json.load(f)
+    if getattr(args, "playwright", False):
+        config.use_playwright = True
 
     return config
 

@@ -22,6 +22,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--pages", metavar="FILE", help="JSON file with {url: depth} pairs — Mode B")
     parser.add_argument("--depth", type=int, metavar="N", help="Max crawl depth (default: 3)")
     parser.add_argument("--proxy", metavar="URL", help="HTTP proxy (http://user:pass@host:port)")
+    parser.add_argument(
+        "--playwright",
+        action="store_true",
+        help="Use headless Chromium to render pages (handles JS/SPA sites)",
+    )
     parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose/debug logging")
     return parser
 

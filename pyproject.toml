@@ -8,6 +8,7 @@ dependencies = [
     "beautifulsoup4>=4.12.0",
     "cssutils>=2.11.0",
     "beartype>=0.18.0",
+    "playwright>=1.44.0",
 ]
 
 [project.scripts]

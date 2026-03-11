@@ -12,6 +12,7 @@ from beartype import beartype
 from .config import Config, resolve_output_dir
 from .fetcher import FetchResult, build_client, fetch
 from .parser import AssetKind, extract_links_from_css, extract_links_from_html, should_follow
+from .playwright_fetcher import PlaywrightFetcher
 from .rewriter import rewrite_css, rewrite_html, url_to_local_path
 from .saver import save_bytes, save_text
 
@@ -47,6 +48,7 @@ async def crawl_one(
     config: Config,
     client: httpx.AsyncClient,
     state: CrawlState,
+    pw_fetcher: PlaywrightFetcher | None = None,
 ) -> None:
     """BFS crawl from a single start URL up to max_depth, then rewrite."""
     parsed_start = urlparse(start_url)
@@ -69,7 +71,12 @@ async def crawl_one(
         state.visited.add(url)
 
         logger.info("[depth=%d] %s", depth, url)
-        result = await fetch(client, url)
+        # HTML pages: use Playwright (JS rendering) or plain httpx
+        result = (
+            await pw_fetcher.fetch(url)
+            if pw_fetcher is not None
+            else await fetch(client, url)
+        )
         if result is None:
             continue
 
@@ -161,29 +168,42 @@ async def crawl_one(
         logger.debug("saved %s", local_path)
 
 
+async def _dispatch(
+    config: Config,
+    client: httpx.AsyncClient,
+    pw_fetcher: PlaywrightFetcher | None,
+) -> None:
+    """Run Mode A or Mode B crawl using the provided fetchers."""
+    if config.pages:
+        # Mode B: group by domain, share visited state per domain
+        domain_states: dict[str, CrawlState] = {}
+
+        for url, depth in config.pages.items():
+            parsed = urlparse(url)
+            domain = parsed.netloc
+            output_dir = resolve_output_dir(config, url)
+
+            if domain not in domain_states:
+                domain_states[domain] = CrawlState()
+
+            await crawl_one(url, depth, output_dir, config, client, domain_states[domain], pw_fetcher)
+
+    elif config.start_url:
+        # Mode A: single URL
+        output_dir = resolve_output_dir(config, config.start_url)
+        state = CrawlState()
+        await crawl_one(config.start_url, config.max_depth, output_dir, config, client, state, pw_fetcher)
+
+    else:
+        raise ValueError("Either start_url or pages must be provided in config")
+
+
 @beartype
 async def crawl(config: Config) -> None:
     """Entry point: run Mode A (single URL) or Mode B (per-page JSON)."""
     async with build_client(config) as client:
-        if config.pages:
-            # Mode B: group by domain, share visited state per domain
-            domain_states: dict[str, CrawlState] = {}
-
-            for url, depth in config.pages.items():
-                parsed = urlparse(url)
-                domain = parsed.netloc
-                output_dir = resolve_output_dir(config, url)
-
-                if domain not in domain_states:
-                    domain_states[domain] = CrawlState()
-
-                await crawl_one(url, depth, output_dir, config, client, domain_states[domain])
-
-        elif config.start_url:
-            # Mode A: single URL
-            output_dir = resolve_output_dir(config, config.start_url)
-            state = CrawlState()
-            await crawl_one(config.start_url, config.max_depth, output_dir, config, client, state)
-
+        if config.use_playwright:
+            async with PlaywrightFetcher(config) as pw_fetcher:
+                await _dispatch(config, client, pw_fetcher)
         else:
-            raise ValueError("Either start_url or pages must be provided in config")
+            await _dispatch(config, client, None)
