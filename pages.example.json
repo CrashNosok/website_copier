@@ -1,0 +1,5 @@
+{
+  "https://example.com/blog": 2,
+  "https://example.com/about": 1,
+  "https://example.com/": 0
+}

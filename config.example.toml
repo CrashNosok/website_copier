@@ -1,0 +1,12 @@
+# Mode A — single URL
+start_url = "https://example.com"
+max_depth = 3
+
+# Mode B — uncomment and use pages.json instead
+# pages_file = "pages.json"
+
+same_domain_only = true
+proxy = ""          # "http://login:password@ip:port"
+
+[cookies]
+# session_id = "abc123"
