@@ -4,6 +4,7 @@
 
 **Возможности:**
 - Асинхронный обход с настраиваемой глубиной
+- Режим Playwright — поддержка JS/SPA-сайтов через headless Chromium
 - Поддержка прокси (HTTP/HTTPS с аутентификацией)
 - Cookie-аутентификация
 - Ограничение по домену (по умолчанию только тот же домен)
@@ -139,6 +140,43 @@ same_domain_only = true
 
 ---
 
+## Режим Playwright (JS/SPA-сайты)
+
+Обычный краулер скачивает статичный HTML и не выполняет JavaScript. Если сайт построен на React, Vue, Next.js и ссылки генерируются на клиенте — страницы не будут найдены.
+
+Режим Playwright открывает каждую страницу в headless Chromium, ждёт полного рендера (включая все AJAX-запросы), и только потом извлекает ссылки.
+
+### Установка браузера (один раз)
+
+```bash
+uv run playwright install chromium
+```
+
+### Запуск
+
+```bash
+# Флаг командной строки
+uv run python -m website_copier --url https://example.com --depth 3 --playwright
+
+# Через config.toml
+use_playwright = true
+```
+
+### Когда использовать
+
+| Тип сайта | Режим |
+|-----------|-------|
+| Статика, SSR (Django, Rails, WordPress) | обычный (быстрее) |
+| SPA на React / Vue / Angular | `--playwright` |
+| Next.js / Nuxt с SSR | обычный, но `--playwright` надёжнее |
+| Сайт с авторизацией через JS | `--playwright` + cookies |
+
+> **Производительность:** Playwright медленнее — каждая страница открывается в браузере и ждёт завершения всех сетевых запросов. Для сайта из 50 страниц ожидайте 3–5 минут вместо ~10 секунд в обычном режиме.
+
+CSS, JS, картинки в режиме Playwright по-прежнему скачиваются через httpx — браузер используется только для HTML-страниц.
+
+---
+
 ## Все флаги командной строки
 
 | Флаг | Описание | По умолчанию |
@@ -148,6 +186,7 @@ same_domain_only = true
 | `--config FILE` | TOML-файл конфигурации (флаги CLI перекрывают значения из файла) | — |
 | `--depth N` | Максимальная глубина обхода | `3` |
 | `--proxy URL` | HTTP-прокси (`http://user:pass@host:port`) | — |
+| `--playwright` | Использовать headless Chromium для JS-сайтов | выкл. |
 | `--verbose`, `-v` | Подробное логирование (уровень DEBUG) | выкл. |
 
 Флаги командной строки всегда перекрывают значения из `--config`.
@@ -183,6 +222,8 @@ remember_me  = "1"
 uv run python -m website_copier --config config.toml --url https://mysite.com/dashboard
 ```
 
+Cookies работают в обоих режимах — и с httpx, и с Playwright.
+
 ---
 
 ## Структура выходных файлов
@@ -203,7 +244,7 @@ parsed_sites/
         └── logo.png
 ```
 
-Все внутренние URL в HTML и CSS перезаписаны на относительные пути — сайт корректно открывается из любой поддиректории.
+Все внутренние URL в HTML и CSS перезаписаны на относительные пути — сайт корректно открывается из любой поддиректории. Ссылки на страницы, которые не попали в обход, автоматически заменяются на абсолютные URL реального сайта.
 
 ---
 
@@ -252,8 +293,9 @@ max_depth = 3
 # pages_file = "pages.json"
 
 # ── Общие настройки ───────────────────────────────────────
-same_domain_only = true   # не переходить по ссылкам на другие домены
-proxy = ""                # "http://user:pass@host:port" или пусто
+same_domain_only = true    # не переходить по ссылкам на другие домены
+proxy = ""                 # "http://user:pass@host:port" или пусто
+use_playwright = false     # true — использовать headless Chromium (JS/SPA-сайты)
 
 # ── Cookies (для сайтов с авторизацией) ───────────────────
 [cookies]
@@ -278,8 +320,11 @@ proxy = ""                # "http://user:pass@host:port" или пусто
 ## Примеры
 
 ```bash
-# Поверхностная копия сайта (2 уровня)
+# Поверхностная копия статического сайта (2 уровня)
 uv run python -m website_copier --url https://docs.example.com --depth 2
+
+# SPA-сайт через Playwright
+uv run python -m website_copier --url https://app.example.com --depth 3 --playwright
 
 # Полный обход с прокси и cookies (через конфиг)
 uv run python -m website_copier --config config.toml
