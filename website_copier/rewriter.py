@@ -60,7 +60,15 @@ def rewrite_html(
             return None
         abs_url = urljoin(page_url, raw_url).split("#")[0]
         if abs_url in url_to_path_map:
-            return compute_relative_url(page_local_path, url_to_path_map[abs_url])
+            target = url_to_path_map[abs_url]
+            # For index.html targets link to the parent directory (e.g. "about/")
+            # instead of the explicit file ("about/index.html"). This preserves the
+            # URL path that client-side routers (React Router, Vue Router) expect —
+            # they match "/about/" but don't know about "/about/index.html".
+            if target.name == "index.html":
+                rel = compute_relative_url(page_local_path, target.parent)
+                return rel if rel.endswith("/") else rel + "/"
+            return compute_relative_url(page_local_path, target)
         # Page was not crawled. If the original href was relative or root-relative
         # (e.g. "/courses/publish/what-is-supabase"), the browser would resolve it
         # against the local server and get a 404. Return the absolute live URL instead
