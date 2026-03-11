@@ -1,27 +1,27 @@
 # Website Copier
 
-A lightweight Python CLI tool that crawls a website and saves its HTML, CSS, JS, and assets locally so the site can be served offline.
+Лёгкий Python CLI-инструмент, который обходит сайт и сохраняет его HTML, CSS, JS и все ресурсы локально — для работы в офлайн-режиме.
 
-**Features:**
-- Async crawling with configurable depth
-- Proxy support (HTTP/HTTPS with auth)
-- Cookie-based authentication
-- Domain restriction (same-domain only by default)
-- Rewrites all URLs to relative local paths so the saved site is fully self-contained
-- Two operation modes: single URL or per-page depth config
+**Возможности:**
+- Асинхронный обход с настраиваемой глубиной
+- Поддержка прокси (HTTP/HTTPS с аутентификацией)
+- Cookie-аутентификация
+- Ограничение по домену (по умолчанию только тот же домен)
+- Перезапись всех URL на относительные пути — сохранённый сайт полностью самодостаточен
+- Два режима работы: один URL или конфиг с отдельной глубиной для каждой страницы
 
 ---
 
-## Requirements
+## Требования
 
 - Python 3.12+
-- [uv](https://docs.astral.sh/uv/) (recommended) **or** pip
+- [uv](https://docs.astral.sh/uv/) (рекомендуется) **или** pip
 
 ---
 
-## Installation
+## Установка
 
-### Option 1 — Clone and use with `uv` (recommended)
+### Вариант 1 — Клонировать и использовать через `uv` (рекомендуется)
 
 ```bash
 git clone <repo-url>
@@ -29,9 +29,9 @@ cd website_copier
 uv sync
 ```
 
-That's it. `uv sync` creates a virtual environment at `.venv` and installs all dependencies automatically.
+`uv sync` автоматически создаёт виртуальное окружение в `.venv` и устанавливает все зависимости.
 
-### Option 2 — Clone and use with `pip`
+### Вариант 2 — Клонировать и использовать через `pip`
 
 ```bash
 git clone <repo-url>
@@ -41,15 +41,15 @@ source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install .
 ```
 
-### Option 3 — Install directly from source as a CLI tool (uv tool)
+### Вариант 3 — Установить как глобальный CLI-инструмент через `uv tool`
 
 ```bash
 uv tool install .
 ```
 
-After this `website-copier` is available globally in your PATH without activating a virtual environment.
+После этого команда `website-copier` доступна глобально в PATH — без активации виртуального окружения.
 
-### Option 4 — Install directly from source as a CLI tool (pip, global)
+### Вариант 4 — Установить глобально через `pip`
 
 ```bash
 pip install .
@@ -57,39 +57,39 @@ pip install .
 
 ---
 
-## Quick Start
+## Быстрый старт
 
 ```bash
-# Save example.com up to depth 1
+# Сохранить example.com на глубину 1
 uv run python -m website_copier --url https://example.com --depth 1
 
-# Serve it locally
+# Раздать локально
 cd parsed_sites/example.com
 python -m http.server 8080
-# Open http://localhost:8080
+# Открыть http://localhost:8080
 ```
 
-> **macOS note:** if you get an SSL certificate error, run `pip install --upgrade certifi` and re-run.
+> **macOS:** если возникает ошибка SSL-сертификата, выполните `pip install --upgrade certifi` и запустите снова.
 
 ---
 
-## Usage
+## Использование
 
-### Mode A — Single URL
+### Режим A — Один URL
 
-Crawl from one starting URL up to a given depth.
+Обход от одного стартового URL до заданной глубины.
 
 ```bash
 uv run python -m website_copier --url https://example.com
 uv run python -m website_copier --url https://example.com --depth 2
-uv run python -m website_copier --url https://example.com --depth 0   # page + its direct assets only
+uv run python -m website_copier --url https://example.com --depth 0   # только страница и её прямые ресурсы
 ```
 
-`--depth 0` fetches only the start page and all assets it directly references (CSS, JS, images) — no HTML link following.
+`--depth 0` — скачать только стартовую страницу и все ресурсы, на которые она ссылается напрямую (CSS, JS, изображения), без перехода по HTML-ссылкам.
 
-### Mode B — Per-page depth (JSON)
+### Режим B — Разная глубина для каждой страницы (JSON)
 
-Use a JSON file where each key is a start URL and the value is its individual crawl depth.
+JSON-файл, где ключ — стартовый URL, значение — глубина обхода.
 
 **`pages.json`:**
 ```json
@@ -104,11 +104,11 @@ Use a JSON file where each key is a start URL and the value is its individual cr
 uv run python -m website_copier --pages pages.json
 ```
 
-Pages on the same domain share a visited-URL set, so nothing is fetched twice.
+Страницы одного домена используют общий список посещённых URL — ничего не скачивается дважды.
 
-### Mode C — TOML config file
+### Режим C — Файл конфигурации TOML
 
-Copy the example config and edit it:
+Скопируйте пример конфига и отредактируйте:
 
 ```bash
 cp config.example.toml config.toml
@@ -119,7 +119,7 @@ cp config.example.toml config.toml
 start_url = "https://example.com"
 max_depth = 3
 same_domain_only = true
-proxy = ""                   # leave empty for no proxy
+proxy = ""                   # оставьте пустым, если прокси не нужен
 
 [cookies]
 session_id = "abc123"
@@ -130,7 +130,7 @@ auth_token = "xyz789"
 uv run python -m website_copier --config config.toml
 ```
 
-For Mode B via config file, set `pages_file` instead of `start_url`:
+Для режима B через файл конфига укажите `pages_file` вместо `start_url`:
 
 ```toml
 pages_file = "pages.json"
@@ -139,38 +139,38 @@ same_domain_only = true
 
 ---
 
-## All CLI Flags
+## Все флаги командной строки
 
-| Flag | Description | Default |
-|------|-------------|---------|
-| `--url URL` | Start URL (Mode A) | — |
-| `--pages FILE` | JSON file with `{url: depth}` (Mode B) | — |
-| `--config FILE` | TOML config file (CLI flags override values from file) | — |
-| `--depth N` | Max crawl depth for `--url` | `3` |
-| `--proxy URL` | HTTP proxy (`http://user:pass@host:port`) | — |
-| `--verbose`, `-v` | Enable debug-level logging | off |
+| Флаг | Описание | По умолчанию |
+|------|----------|--------------|
+| `--url URL` | Стартовый URL (режим A) | — |
+| `--pages FILE` | JSON-файл с `{url: глубина}` (режим B) | — |
+| `--config FILE` | TOML-файл конфигурации (флаги CLI перекрывают значения из файла) | — |
+| `--depth N` | Максимальная глубина обхода | `3` |
+| `--proxy URL` | HTTP-прокси (`http://user:pass@host:port`) | — |
+| `--verbose`, `-v` | Подробное логирование (уровень DEBUG) | выкл. |
 
-CLI flags always override values from `--config`.
+Флаги командной строки всегда перекрывают значения из `--config`.
 
 ---
 
-## Proxy and Authentication
+## Прокси и аутентификация
 
-### HTTP proxy
+### HTTP-прокси
 
 ```bash
 uv run python -m website_copier --url https://example.com \
     --proxy "http://login:password@192.168.1.1:8080"
 ```
 
-Or in `config.toml`:
+Или в `config.toml`:
 ```toml
 proxy = "http://login:password@192.168.1.1:8080"
 ```
 
-### Cookie-based authentication
+### Аутентификация через cookies
 
-Cookies can only be set via the config file:
+Cookies задаются только через файл конфигурации:
 
 ```toml
 [cookies]
@@ -185,9 +185,9 @@ uv run python -m website_copier --config config.toml --url https://mysite.com/da
 
 ---
 
-## Output Structure
+## Структура выходных файлов
 
-All output goes to `parsed_sites/<domain>/` relative to the current working directory.
+Все файлы сохраняются в `parsed_sites/<домен>/` относительно текущей директории.
 
 ```
 parsed_sites/
@@ -203,64 +203,64 @@ parsed_sites/
         └── logo.png
 ```
 
-All internal URLs in the saved HTML and CSS files are rewritten to relative paths, so the site works correctly when opened from any subdirectory.
+Все внутренние URL в HTML и CSS перезаписаны на относительные пути — сайт корректно открывается из любой поддиректории.
 
 ---
 
-## Serving the Saved Site
+## Как раздать сохранённый сайт
 
 ```bash
-# Python built-in server
+# Встроенный сервер Python
 cd parsed_sites/example.com
 python -m http.server 8080
 
-# Or with npx serve (requires Node.js)
+# npx serve (требует Node.js)
 npx serve parsed_sites/example.com
 
-# Or with caddy
+# Caddy
 caddy file-server --root parsed_sites/example.com --listen :8080
 ```
 
 ---
 
-## Development
+## Разработка
 
 ```bash
-# Install dev dependencies
+# Установить зависимости для разработки
 uv sync
 
-# Type checking
+# Проверка типов
 uv run mypy .
 uv run pyright
 
-# Run tests
+# Запустить тесты
 uv run pytest
 ```
 
 ---
 
-## Configuration Reference
+## Справочник по конфигурации
 
-### `config.toml` — Full Example
+### `config.toml` — полный пример
 
 ```toml
-# ── Mode A: single start URL ──────────────────────────────
+# ── Режим A: один стартовый URL ───────────────────────────
 start_url = "https://example.com"
 max_depth = 3
 
-# ── Mode B: per-page depths (comment out start_url above) ─
+# ── Режим B: разная глубина для каждой страницы ───────────
 # pages_file = "pages.json"
 
-# ── General settings ──────────────────────────────────────
-same_domain_only = true   # do not follow links to other domains
-proxy = ""                # "http://user:pass@host:port" or leave empty
+# ── Общие настройки ───────────────────────────────────────
+same_domain_only = true   # не переходить по ссылкам на другие домены
+proxy = ""                # "http://user:pass@host:port" или пусто
 
-# ── Cookies (for authenticated sites) ────────────────────
+# ── Cookies (для сайтов с авторизацией) ───────────────────
 [cookies]
 # session_id = "abc123"
 ```
 
-### `pages.json` — Full Example
+### `pages.json` — полный пример
 
 ```json
 {
@@ -271,26 +271,26 @@ proxy = ""                # "http://user:pass@host:port" or leave empty
 }
 ```
 
-Depth `0` — fetch the page and its direct assets; do not follow any HTML links.
+Глубина `0` — скачать страницу и её прямые ресурсы, HTML-ссылки не обходить.
 
 ---
 
-## Examples
+## Примеры
 
 ```bash
-# Shallow copy of a site (2 levels deep)
+# Поверхностная копия сайта (2 уровня)
 uv run python -m website_copier --url https://docs.example.com --depth 2
 
-# Full crawl with proxy and cookies (via config)
+# Полный обход с прокси и cookies (через конфиг)
 uv run python -m website_copier --config config.toml
 
-# Crawl specific sections at different depths
+# Обход отдельных разделов с разной глубиной
 uv run python -m website_copier --pages pages.json --verbose
 
-# Override depth from config at runtime
+# Переопределить глубину из конфига на лету
 uv run python -m website_copier --config config.toml --depth 5
 
-# Follow external links (cross-domain)
-# Edit config.toml: same_domain_only = false
+# Переходить по ссылкам на другие домены
+# Установить в config.toml: same_domain_only = false
 uv run python -m website_copier --config config.toml
 ```
