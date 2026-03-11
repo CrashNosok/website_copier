@@ -209,3 +209,4 @@ __marimo__/
 # Website Copier
 config.toml
 parsed_sites/
+.claude/
