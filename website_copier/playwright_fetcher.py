@@ -78,6 +78,11 @@ class PlaywrightFetcher:
                 # Page has continuous background activity — use whatever rendered so far
                 logger.debug("networkidle timeout for %s — using partial content", url)
 
+            # Give React/Vue an extra moment to finish rendering after network goes idle.
+            # Without this, JS frameworks (React, Vue) may not have committed the final
+            # DOM update yet (state update → re-render is async after fetch completes).
+            await page.wait_for_timeout(2_000)
+
             final_url = page.url
             html = await page.content()
         except Exception as e:
