@@ -61,6 +61,12 @@ def rewrite_html(
         abs_url = urljoin(page_url, raw_url).split("#")[0]
         if abs_url in url_to_path_map:
             return compute_relative_url(page_local_path, url_to_path_map[abs_url])
+        # Page was not crawled. If the original href was relative or root-relative
+        # (e.g. "/courses/publish/what-is-supabase"), the browser would resolve it
+        # against the local server and get a 404. Return the absolute live URL instead
+        # so the link goes to the real site rather than breaking locally.
+        if not urlparse(raw_url).scheme:
+            return abs_url
         return None
 
     def rewrite_attr(tag: object, attr: str) -> None:  # type: ignore[misc]
