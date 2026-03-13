@@ -208,5 +208,6 @@ __marimo__/
 
 # Website Copier
 config.toml
+cookies.json
 parsed_sites/
 .claude/
