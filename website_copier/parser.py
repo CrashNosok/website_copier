@@ -17,6 +17,8 @@ class AssetKind(StrEnum):
     CSS = "css"
     JS = "js"
     IMAGE = "image"
+    AUDIO = "audio"
+    VIDEO = "video"
     FONT = "font"
     OTHER = "other"
 
@@ -35,8 +37,12 @@ def _classify_url(url: str) -> AssetKind:
         return AssetKind.CSS
     if path.endswith(".js"):
         return AssetKind.JS
-    if path.endswith((".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico", ".avif")):
+    if path.endswith((".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico", ".avif", ".bmp", ".tiff")):
         return AssetKind.IMAGE
+    if path.endswith((".mp3", ".ogg", ".wav", ".flac", ".aac", ".m4a", ".opus")):
+        return AssetKind.AUDIO
+    if path.endswith((".mp4", ".webm", ".ogv", ".avi", ".mov", ".mkv", ".m4v")):
+        return AssetKind.VIDEO
     if path.endswith((".woff", ".woff2", ".ttf", ".eot", ".otf")):
         return AssetKind.FONT
     # No extension or trailing slash → likely HTML
@@ -110,17 +116,39 @@ def extract_links_from_html(html: str, base_url: str) -> list[Asset]:
                 if url_part:
                     add(url_part, AssetKind.IMAGE)
 
-    # <source src/srcset> (picture/video)
+    # <source src/srcset> (picture/video/audio)
     for tag in soup.find_all("source"):  # type: ignore[call-overload]
         src = tag.get("src")
         if src:
-            add(str(src), AssetKind.OTHER)
+            add(str(src), _classify_url(str(src)))
         srcset = tag.get("srcset")
         if srcset:
             for part in str(srcset).split(","):
                 url_part = part.strip().split()[0]
                 if url_part:
                     add(url_part, AssetKind.IMAGE)
+
+    # <audio src> and <video src/poster>
+    for tag in soup.find_all("audio"):  # type: ignore[call-overload]
+        src = tag.get("src")
+        if src:
+            add(str(src), AssetKind.AUDIO)
+    for tag in soup.find_all("video"):  # type: ignore[call-overload]
+        src = tag.get("src")
+        if src:
+            add(str(src), AssetKind.VIDEO)
+        poster = tag.get("poster")
+        if poster:
+            add(str(poster), AssetKind.IMAGE)
+
+    # inline style="background-image: url(...)" and style="background: url(...)"
+    _CSS_URL_RE = re.compile(r"""url\(\s*['"]?([^'"\)\s]+)['"]?\s*\)""")
+    for tag in soup.find_all(style=True):  # type: ignore[call-overload]
+        style_val = tag.get("style", "")
+        for m in _CSS_URL_RE.finditer(str(style_val)):
+            href = m.group(1)
+            if href:
+                add(href, _classify_url(href))
 
     return assets
 

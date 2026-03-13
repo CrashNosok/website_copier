@@ -57,14 +57,40 @@ class PlaywrightFetcher:
         if self._context is None:
             return None
 
-        # Cookies are added once per context; domain inferred from first URL
+        # Cookies are added once per context using original browser-export data.
         if self._config.cookies and not self._cookies_added:
-            parsed = urlparse(url)
-            cookies = [
-                {"name": k, "value": v, "domain": parsed.netloc, "path": "/"}
-                for k, v in self._config.cookies.items()
-            ]
-            await self._context.add_cookies(cookies)  # type: ignore[arg-type]
+            pw_cookies: list[dict[str, object]] = []
+            if self._config.raw_cookies:
+                for c in self._config.raw_cookies:
+                    name = str(c.get("name", ""))
+                    value = str(c.get("value", ""))
+                    domain = str(c.get("domain", ""))
+                    path = str(c.get("path", "/"))
+                    if not name or not domain:
+                        continue
+                    entry: dict[str, object] = {
+                        "name": name,
+                        "value": value,
+                        "domain": domain,
+                        "path": path,
+                    }
+                    if c.get("secure"):
+                        entry["secure"] = True
+                    if c.get("httpOnly"):
+                        entry["httpOnly"] = True
+                    exp = c.get("expirationDate")
+                    if isinstance(exp, (int, float)) and exp > 0:
+                        entry["expires"] = int(exp)
+                    pw_cookies.append(entry)
+            else:
+                # Fallback: infer domain from current URL
+                parsed = urlparse(url)
+                pw_cookies = [
+                    {"name": k, "value": v, "domain": parsed.netloc, "path": "/"}
+                    for k, v in self._config.cookies.items()
+                ]
+            if pw_cookies:
+                await self._context.add_cookies(pw_cookies)  # type: ignore[arg-type]
             self._cookies_added = True
 
         page = await self._context.new_page()

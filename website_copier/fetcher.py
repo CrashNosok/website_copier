@@ -23,12 +23,19 @@ class FetchResult:
 @beartype
 def build_client(config: Config) -> httpx.AsyncClient:
     """Build an httpx.AsyncClient with proxy and cookie config applied."""
-    cookies = httpx.Cookies()
-    for name, value in config.cookies.items():
-        cookies.set(name, value)
+    # Set Cookie header directly — avoids httpx domain-filtering on the cookie jar.
+    headers: dict[str, str] = {
+        "User-Agent": (
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/124.0.0.0 Safari/537.36"
+        ),
+    }
+    if config.cookies:
+        headers["Cookie"] = "; ".join(f"{k}={v}" for k, v in config.cookies.items())
 
     kwargs: dict[str, object] = dict(
-        cookies=cookies,
+        headers=headers,
         follow_redirects=True,
         timeout=30.0,
     )

@@ -51,9 +51,14 @@ def rewrite_html(
     page_url: str,
     url_to_path_map: dict[str, Path],
     page_local_path: Path,
+    strip_scripts: bool = False,
 ) -> str:
     """Rewrite absolute URLs in HTML to relative local paths."""
     soup = BeautifulSoup(html, "html.parser")
+
+    if strip_scripts:
+        for tag in soup.find_all("script"):  # type: ignore[call-overload]
+            tag.decompose()
 
     def resolve(raw_url: str) -> str | None:
         if not raw_url or raw_url.startswith(("data:", "javascript:", "#")):
@@ -87,6 +92,41 @@ def rewrite_html(
         if new_val is not None:
             tag[attr] = new_val  # type: ignore[index]
 
+    def rewrite_srcset(tag: object, attr: str = "srcset") -> None:  # type: ignore[misc]
+        """Rewrite each URL in a srcset="url1 w1, url2 w2, ..." attribute."""
+        val = getattr(tag, "get", lambda _: None)(attr)  # type: ignore[misc]
+        if not val:
+            return
+        parts: list[str] = []
+        for part in str(val).split(","):
+            stripped = part.strip()
+            if not stripped:
+                continue
+            tokens = stripped.split()
+            new_url = resolve(tokens[0])
+            if new_url is not None:
+                tokens[0] = new_url
+            parts.append(" ".join(tokens))
+        tag[attr] = ", ".join(parts)  # type: ignore[index]
+
+    _STYLE_URL_RE = re.compile(r"""url\(\s*(['"]?)([^'"\)\s]+)\1\s*\)""")
+
+    def rewrite_inline_style(tag: object) -> None:  # type: ignore[misc]
+        """Rewrite url() references inside a style="" attribute."""
+        val = getattr(tag, "get", lambda _: None)("style")  # type: ignore[misc]
+        if not val:
+            return
+
+        def _replace(m: re.Match[str]) -> str:
+            quote = m.group(1)
+            href = m.group(2)
+            new_url = resolve(href)
+            if new_url is not None:
+                return f"url({quote}{new_url}{quote})"
+            return m.group(0)
+
+        tag["style"] = _STYLE_URL_RE.sub(_replace, str(val))  # type: ignore[index]
+
     for tag in soup.find_all("a", href=True):  # type: ignore[call-overload]
         rewrite_attr(tag, "href")
 
@@ -98,9 +138,21 @@ def rewrite_html(
 
     for tag in soup.find_all("img"):  # type: ignore[call-overload]
         rewrite_attr(tag, "src")
+        rewrite_srcset(tag)
 
     for tag in soup.find_all("source"):  # type: ignore[call-overload]
         rewrite_attr(tag, "src")
+        rewrite_srcset(tag)
+
+    for tag in soup.find_all("audio"):  # type: ignore[call-overload]
+        rewrite_attr(tag, "src")
+
+    for tag in soup.find_all("video"):  # type: ignore[call-overload]
+        rewrite_attr(tag, "src")
+        rewrite_attr(tag, "poster")
+
+    for tag in soup.find_all(style=True):  # type: ignore[call-overload]
+        rewrite_inline_style(tag)
 
     return str(soup)
 

@@ -12,6 +12,14 @@ from beartype import beartype
 from .config import Config, resolve_output_dir
 from .fetcher import FetchResult, build_client, fetch
 from .parser import AssetKind, extract_links_from_css, extract_links_from_html, should_follow
+
+_MEDIA_KINDS: frozenset[AssetKind] = frozenset(
+    {AssetKind.IMAGE, AssetKind.AUDIO, AssetKind.VIDEO, AssetKind.FONT}
+)
+
+
+def _is_media(kind: AssetKind) -> bool:
+    return kind in _MEDIA_KINDS
 from .playwright_fetcher import PlaywrightFetcher
 from .rewriter import rewrite_css, rewrite_html, url_to_local_path
 from .saver import save_bytes, save_text
@@ -101,6 +109,8 @@ async def crawl_one(
                     if should_follow(asset, base_domain, config.same_domain_only):
                         if depth < max_depth:
                             html_queue.append((asset_url, depth + 1))
+                elif _is_media(asset.kind) and not config.media:
+                    pass  # skip media when media=false
                 else:
                     asset_queue.append(asset_url)
         else:
@@ -162,7 +172,7 @@ async def crawl_one(
         if is_css:
             rewritten = rewrite_css(text, final_url, state.url_to_path, local_path)
         else:
-            rewritten = rewrite_html(text, final_url, state.url_to_path, local_path)
+            rewritten = rewrite_html(text, final_url, state.url_to_path, local_path, strip_scripts=config.use_playwright)
 
         save_text(local_path, rewritten, encoding)
         logger.debug("saved %s", local_path)

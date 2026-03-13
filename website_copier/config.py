@@ -25,7 +25,26 @@ class Config:
     same_domain_only: bool = True
     proxy: str | None = None  # "http://login:password@ip:port"
     cookies: dict[str, str] = field(default_factory=dict)
+    # Full cookie objects from browser export (name, value, domain, path, secure, httpOnly, ...)
+    raw_cookies: list[dict[str, object]] = field(default_factory=list)
     use_playwright: bool = False  # Use headless Chromium for JS-rendered sites
+    media: bool = True           # Download images, audio, video, fonts
+
+
+def _parse_cookies(items: list[dict[str, object]]) -> dict[str, str]:
+    """Parse cookies from a list of dicts.
+
+    Supports two formats:
+    - Browser export: [{"name": "key", "value": "val", ...}]
+    - Simple:         [{"key": "val"}, ...]
+    """
+    result: dict[str, str] = {}
+    for item in items:
+        if "name" in item and "value" in item:
+            result[str(item["name"])] = str(item["value"])
+        else:
+            result.update({str(k): str(v) for k, v in item.items()})
+    return result
 
 
 @beartype
@@ -44,14 +63,24 @@ def load_config(path: Path) -> Config:
         config.same_domain_only = bool(data["same_domain_only"])
     if "proxy" in data and data["proxy"]:
         config.proxy = str(data["proxy"])
-    if "cookies" in data and isinstance(data["cookies"], dict):
-        config.cookies = {str(k): str(v) for k, v in data["cookies"].items()}
+    if "cookies_file" in data:
+        cookies_path = Path(str(data["cookies_file"]))
+        with open(cookies_path) as cf:
+            raw: list[dict[str, object]] = json.load(cf)
+        config.cookies = _parse_cookies(raw)
+        config.raw_cookies = raw
+    elif "cookies" in data and isinstance(data["cookies"], list):
+        raw = data["cookies"]  # type: ignore[assignment]
+        config.cookies = _parse_cookies(raw)
+        config.raw_cookies = raw
     if "pages_file" in data:
         pages_path = Path(str(data["pages_file"]))
         with open(pages_path) as pf:
             config.pages = json.load(pf)
     if "use_playwright" in data:
         config.use_playwright = bool(data["use_playwright"])
+    if "media" in data:
+        config.media = bool(data["media"])
 
     return config
 
