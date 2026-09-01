@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import logging
 import sys
 
 from beartype import beartype
 
 from .config import config_from_args
 from .crawler import crawl
+from .logging_setup import init_logging
 
 
 @beartype
@@ -35,12 +35,7 @@ def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
 
-    log_level = logging.DEBUG if args.verbose else logging.INFO
-    logging.basicConfig(
-        level=log_level,
-        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
-        datefmt="%H:%M:%S",
-    )
+    init_logging(args.verbose)
 
     config = config_from_args(args)
 

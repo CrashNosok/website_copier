@@ -208,6 +208,11 @@ __marimo__/
 
 # Website Copier
 config.toml
-cookies.json
+cookies*.json
+pages.json
 parsed_sites/
+logs/
 .claude/
+.DS_Store
+launch.txt
+fastfounder_plan

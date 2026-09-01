@@ -4,6 +4,7 @@ import logging
 import re
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import cast
 from urllib.parse import urljoin, urlparse
 
 from beartype import beartype
@@ -65,7 +66,7 @@ def extract_links_from_html(html: str, base_url: str) -> list[Asset]:
 
     soup = BeautifulSoup(html, "html.parser")
 
-    def add(url: str, kind: AssetKind) -> None:  # type: ignore[misc]
+    def add(url: str, kind: AssetKind) -> None:
         if not url or url.startswith(("data:", "javascript:", "#")):
             return
         abs_url = urljoin(base_url, url)
@@ -77,18 +78,18 @@ def extract_links_from_html(html: str, base_url: str) -> list[Asset]:
         assets.append(Asset(original_url=abs_url, kind=kind))
 
     # <a href> — HTML links
-    for tag in soup.find_all("a", href=True):  # type: ignore[call-overload]
-        href = tag.get("href", "")
+    for tag in soup.find_all("a", href=True):
+        href = cast(str | list[str], tag.get("href", ""))
         if isinstance(href, list):
             href = href[0] if href else ""
         add(str(href), AssetKind.HTML)
 
     # <link href> — stylesheets, icons, etc.
-    for tag in soup.find_all("link", href=True):  # type: ignore[call-overload]
-        href = tag.get("href", "")
+    for tag in soup.find_all("link", href=True):
+        href = cast(str | list[str], tag.get("href", ""))
         if isinstance(href, list):
             href = href[0] if href else ""
-        rel = tag.get("rel", [])
+        rel = cast(str | list[str], tag.get("rel", []))
         rel_str = " ".join(rel).lower() if isinstance(rel, list) else str(rel).lower()
         if "stylesheet" in rel_str:
             add(str(href), AssetKind.CSS)
@@ -98,14 +99,14 @@ def extract_links_from_html(html: str, base_url: str) -> list[Asset]:
             add(str(href), AssetKind.OTHER)
 
     # <script src>
-    for tag in soup.find_all("script", src=True):  # type: ignore[call-overload]
-        src = tag.get("src", "")
+    for tag in soup.find_all("script", src=True):
+        src = cast(str | list[str], tag.get("src", ""))
         if isinstance(src, list):
             src = src[0] if src else ""
         add(str(src), AssetKind.JS)
 
     # <img src> and srcset
-    for tag in soup.find_all("img"):  # type: ignore[call-overload]
+    for tag in soup.find_all("img"):
         src = tag.get("src")
         if src:
             add(str(src), AssetKind.IMAGE)
@@ -117,7 +118,7 @@ def extract_links_from_html(html: str, base_url: str) -> list[Asset]:
                     add(url_part, AssetKind.IMAGE)
 
     # <source src/srcset> (picture/video/audio)
-    for tag in soup.find_all("source"):  # type: ignore[call-overload]
+    for tag in soup.find_all("source"):
         src = tag.get("src")
         if src:
             add(str(src), _classify_url(str(src)))
@@ -129,11 +130,11 @@ def extract_links_from_html(html: str, base_url: str) -> list[Asset]:
                     add(url_part, AssetKind.IMAGE)
 
     # <audio src> and <video src/poster>
-    for tag in soup.find_all("audio"):  # type: ignore[call-overload]
+    for tag in soup.find_all("audio"):
         src = tag.get("src")
         if src:
             add(str(src), AssetKind.AUDIO)
-    for tag in soup.find_all("video"):  # type: ignore[call-overload]
+    for tag in soup.find_all("video"):
         src = tag.get("src")
         if src:
             add(str(src), AssetKind.VIDEO)
@@ -143,7 +144,7 @@ def extract_links_from_html(html: str, base_url: str) -> list[Asset]:
 
     # inline style="background-image: url(...)" and style="background: url(...)"
     _CSS_URL_RE = re.compile(r"""url\(\s*['"]?([^'"\)\s]+)['"]?\s*\)""")
-    for tag in soup.find_all(style=True):  # type: ignore[call-overload]
+    for tag in soup.find_all(style=True):
         style_val = tag.get("style", "")
         for m in _CSS_URL_RE.finditer(str(style_val)):
             href = m.group(1)
@@ -159,7 +160,7 @@ def extract_links_from_css(css_text: str, base_url: str) -> list[Asset]:
     assets: list[Asset] = []
     seen: set[str] = set()
 
-    def add(href: str, kind: AssetKind) -> None:  # type: ignore[misc]
+    def add(href: str, kind: AssetKind) -> None:
         if not href or href.startswith("data:"):
             return
         abs_url = urljoin(base_url, href).split("#")[0]

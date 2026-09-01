@@ -9,6 +9,7 @@ dependencies = [
     "cssutils>=2.11.0",
     "beartype>=0.18.0",
     "playwright>=1.44.0",
+    "tqdm>=4.67.3",
 ]
 
 [project.scripts]
@@ -25,6 +26,7 @@ dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
     "types-beautifulsoup4>=4.12",
+    "types-tqdm>=4.70.0.20260827",
 ]
 
 [tool.mypy]

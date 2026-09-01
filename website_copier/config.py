@@ -5,6 +5,7 @@ import json
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 from urllib.parse import urlparse
 
 from beartype import beartype
@@ -17,16 +18,18 @@ class Config:
     max_depth: int = 3
 
     # Mode B: per-page dict loaded from JSON {"url": depth, ...}
-    pages: dict[str, int] = field(default_factory=dict)
+    pages: dict[str, int] = field(default_factory=lambda: dict[str, int]())
 
     # Output: always written to parsed_sites/<domain>/
     output_base: Path = field(default_factory=lambda: Path("parsed_sites"))
 
     same_domain_only: bool = True
     proxy: str | None = None  # "http://login:password@ip:port"
-    cookies: dict[str, str] = field(default_factory=dict)
+    cookies: dict[str, str] = field(default_factory=lambda: dict[str, str]())
     # Full cookie objects from browser export (name, value, domain, path, secure, httpOnly, ...)
-    raw_cookies: list[dict[str, object]] = field(default_factory=list)
+    raw_cookies: list[dict[str, object]] = field(
+        default_factory=lambda: list[dict[str, object]]()
+    )
     use_playwright: bool = False  # Use headless Chromium for JS-rendered sites
     media: bool = True           # Download images, audio, video, fonts
 
@@ -58,7 +61,7 @@ def load_config(path: Path) -> Config:
     if "start_url" in data:
         config.start_url = str(data["start_url"])
     if "max_depth" in data:
-        config.max_depth = int(data["max_depth"])  # type: ignore[arg-type]
+        config.max_depth = int(data["max_depth"])
     if "same_domain_only" in data:
         config.same_domain_only = bool(data["same_domain_only"])
     if "proxy" in data and data["proxy"]:
@@ -70,7 +73,7 @@ def load_config(path: Path) -> Config:
         config.cookies = _parse_cookies(raw)
         config.raw_cookies = raw
     elif "cookies" in data and isinstance(data["cookies"], list):
-        raw = data["cookies"]  # type: ignore[assignment]
+        raw = cast(list[dict[str, object]], data["cookies"])
         config.cookies = _parse_cookies(raw)
         config.raw_cookies = raw
     if "pages_file" in data:
@@ -83,6 +86,24 @@ def load_config(path: Path) -> Config:
         config.media = bool(data["media"])
 
     return config
+
+
+@beartype
+def _auto_load_cookies(config: Config) -> None:
+    """Auto-load cookies.json from CWD if it exists, is non-empty, and no cookies are set yet."""
+    if config.cookies:
+        return
+    cookies_path = Path("cookies.json")
+    if not cookies_path.is_file():
+        return
+    try:
+        with open(cookies_path) as f:
+            raw: list[dict[str, object]] = json.load(f)
+        if raw:
+            config.cookies = _parse_cookies(raw)
+            config.raw_cookies = raw
+    except (json.JSONDecodeError, ValueError):
+        pass
 
 
 @beartype
@@ -105,6 +126,8 @@ def config_from_args(args: argparse.Namespace) -> Config:
             config.pages = json.load(f)
     if getattr(args, "playwright", False):
         config.use_playwright = True
+
+    _auto_load_cookies(config)
 
     return config
 

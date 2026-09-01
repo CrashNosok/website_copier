@@ -7,6 +7,7 @@
 - Режим Playwright — поддержка JS/SPA-сайтов через headless Chromium
 - Поддержка прокси (HTTP/HTTPS с аутентификацией)
 - Cookie-аутентификация
+- Прогресс обхода в терминале и отдельные логи для каждого домена
 - Ограничение по домену (по умолчанию только тот же домен)
 - Перезапись всех URL на относительные пути — сохранённый сайт полностью самодостаточен
 - Два режима работы: один URL или конфиг с отдельной глубиной для каждой страницы
@@ -25,7 +26,7 @@
 ### Вариант 1 — Клонировать и использовать через `uv` (рекомендуется)
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/CrashNosok/website_copier.git
 cd website_copier
 uv sync
 ```
@@ -35,7 +36,7 @@ uv sync
 ### Вариант 2 — Клонировать и использовать через `pip`
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/CrashNosok/website_copier.git
 cd website_copier
 python -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
@@ -209,13 +210,20 @@ proxy = "http://login:password@192.168.1.1:8080"
 
 ### Аутентификация через cookies
 
-Cookies задаются только через файл конфигурации:
+Экспортируйте cookies браузера в JSON-массив. Если файл называется `cookies.json`
+и находится в текущей директории, программа загрузит его автоматически:
+
+```json
+[
+  {"name": "sessionid", "value": "abc123def456", "domain": ".example.com"},
+  {"name": "csrftoken", "value": "xyz", "domain": ".example.com"}
+]
+```
+
+Другой путь можно указать в `config.toml`:
 
 ```toml
-[cookies]
-sessionid    = "abc123def456"
-csrftoken    = "xyz"
-remember_me  = "1"
+cookies_file = "private/browser-cookies.json"
 ```
 
 ```bash
@@ -223,6 +231,14 @@ uv run python -m website_copier --config config.toml --url https://mysite.com/da
 ```
 
 Cookies работают в обоих режимах — и с httpx, и с Playwright.
+
+> Не добавляйте файлы cookies в Git: они могут содержать активные сессии и другие секреты.
+
+### Прогресс и логи
+
+Во время обхода в терминале отображается прогресс загрузки страниц, ресурсов и
+перезаписи ссылок. Подробные сообщения сохраняются в `logs/<домен>/log.log`, а
+предупреждения и ошибки — в `logs/<домен>/errors.log`. Каталог `logs/` не попадает в Git.
 
 ---
 
@@ -296,10 +312,10 @@ max_depth = 3
 same_domain_only = true    # не переходить по ссылкам на другие домены
 proxy = ""                 # "http://user:pass@host:port" или пусто
 use_playwright = false     # true — использовать headless Chromium (JS/SPA-сайты)
+media = true              # скачивать изображения, аудио, видео и шрифты
 
 # ── Cookies (для сайтов с авторизацией) ───────────────────
-[cookies]
-# session_id = "abc123"
+# cookies_file = "cookies.json"
 ```
 
 ### `pages.json` — полный пример
